@@ -72,7 +72,8 @@ export function decodeAntigravityTurn(bytes: Uint8Array): AntigravityTurn {
   let foundChat = false, foundUsage = false, invalidBot = false, failed = false;
   for (const root of fields(bytes)) {
     if (root.number === 4) turn.stepID = string(root);
-    if (root.number === 5 && string(root) !== null) failed = true;
+    // Field 5 is an error string on failed attempts; any other shape is not a failure marker.
+    if (root.number === 5) try { failed ||= string(root) !== null; } catch { /* not an error string */ }
     if (root.number !== 1) continue;
     foundChat = true;
     for (const chat of fields(message(root))) {

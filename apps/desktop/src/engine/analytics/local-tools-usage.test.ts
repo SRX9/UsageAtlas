@@ -209,6 +209,17 @@ describe("Antigravity history", () => {
     await database(missingChatDir, [literalTurn, pb(5, "request failed: missing chat envelope")]);
     expect((await new AntigravityUsageScanner({ workerPath, homeDirectory: missingChatDir, environment: {} }).scan(context())).status).toBe("partial");
   });
+  it("keeps successful turns whose root field 5 is not an error string", async () => {
+    const dir = await home();
+    await database(dir, [Buffer.concat([turn(), pb(5, 1)]), Buffer.concat([turn(), pb(5, Buffer.from([0xff, 0xfe]))])]);
+    const a = await new AntigravityUsageScanner({ workerPath, homeDirectory: dir, environment: {} }).scan(context());
+    expect(a.status).toBe("available"); expect(a.totals.requests).toBe(2);
+
+    const failedDir = await home();
+    await database(failedDir, [turn(), Buffer.concat([pb(1, pb(21, "Gemini Test")), pb(5, Buffer.from([0xff, 0xfe]))])]);
+    const failed = await new AntigravityUsageScanner({ workerPath, homeDirectory: failedDir, environment: {} }).scan(context());
+    expect(failed.status).toBe("partial"); expect(failed.totals.requests).toBe(1);
+  });
   it("strips compound routing and effort suffixes for pricing while preserving recorded Antigravity models", async () => {
     const dir = await home();
     await database(dir, [
