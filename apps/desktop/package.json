@@ -1,7 +1,7 @@
 {
   "name": "@usageatlas/desktop",
   "private": true,
-  "version": "0.2.18",
+  "version": "0.2.19",
   "description": "Cross-platform UsageAtlas desktop application",
   "author": "UsageAtlas contributors",
   "homepage": "https://usageatlas.com",
