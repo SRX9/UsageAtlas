@@ -209,10 +209,16 @@ function cursorCredential(
 ): CursorCredential {
   let database;
   try {
-    database = sqliteFactory.open(databasePath);
-    const row = database.get("SELECT value FROM ItemTable WHERE key = ? LIMIT 1", ["cursorAuth/accessToken"]);
-    const accessToken = sqliteText(row?.value);
+    const db = database = sqliteFactory.open(databasePath);
+    const read = (key: string) => sqliteText(db.get("SELECT value FROM ItemTable WHERE key = ? LIMIT 1", [key])?.value);
+    const accessToken = read("cursorAuth/accessToken");
     if (!accessToken) throw new ProviderError("credentials_missing", "Cursor is not signed in on this computer.");
+    if (isEncryptedCursorToken(accessToken, read("cursor.storage.authTokenEncryptionAtRest") === "true")) {
+      throw new ProviderError(
+        "credentials_unsupported",
+        "Cursor now encrypts its saved sign-in, which UsageAtlas can't read yet. Signing in again won't change this. Cursor limits and usage history are paused until a UsageAtlas update adds support."
+      );
+    }
     return parseCursorToken(accessToken, now);
   } catch (error) {
     if (error instanceof ProviderError) throw error;
@@ -220,6 +226,16 @@ function cursorCredential(
   } finally {
     database?.close();
   }
+}
+
+/**
+ * Newer Cursor builds can encrypt saved tokens at rest, marked `cursor-safe-storage:<data>`.
+ * Cursor's own encryption flag also covers an envelope saved without that marker,
+ * while a readable JWT saved with the flag on keeps working.
+ */
+function isEncryptedCursorToken(accessToken: string, encryptedAtRest: boolean): boolean {
+  if (accessToken.startsWith("cursor-safe-storage:")) return true;
+  return encryptedAtRest && !/^[\w-]+\.[\w-]+\.[\w-]*$/u.test(accessToken);
 }
 
 function parseCursorToken(accessToken: string, now: Date): CursorCredential {

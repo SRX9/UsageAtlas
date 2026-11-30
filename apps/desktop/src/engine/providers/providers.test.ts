@@ -172,6 +172,30 @@ describe("provider adapters", () => {
     expect(result.analytics?.daily).toEqual([]);
   });
 
+  it.each([
+    ["a marked encrypted Cursor sign-in", `cursor-safe-storage:${Buffer.from("opaque encrypted bytes").toString("base64")}`, null],
+    ["an unmarked one under Cursor's encryption flag", Buffer.from("opaque encrypted bytes").toString("base64"), "true"]
+  ])("reports %s as unsupported without sending it anywhere", async (_case, token, flag) => {
+    const request = vi.fn<typeof fetch>();
+    const adapter = createCursorAdapter({ fetch: request, sqliteFactory: cursorState(token, flag) });
+
+    await expect(adapter.refresh(testContext())).rejects.toMatchObject({
+      code: "credentials_unsupported", retryable: false
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("still reads a plain Cursor sign-in while Cursor's encryption flag is on", async () => {
+    const request = vi.fn<typeof fetch>(async url => String(url).endsWith("usage-summary")
+      ? Response.json(cursorFixture) : Response.json(cursorEventsFixture));
+    const token = cursorToken({ sub: "auth0|cursor-user", exp: 2_000_000_000 });
+    const result = await createCursorAdapter({ fetch: request, sqliteFactory: cursorState(token, "true") })
+      .refresh(testContext());
+
+    expect(result.error).toBeNull();
+    expect(result.accountKey).toBe("cursor-user");
+  });
+
   it("keeps local analytics available when remote credentials are missing", async () => {
     const home = await createHome();
     const appServer = vi.fn(async () => {
@@ -188,6 +212,20 @@ async function createHome(): Promise<string> {
   const directory = await mkdtemp(path.join(tmpdir(), "usageatlas-provider-"));
   directories.push(directory);
   return directory;
+}
+
+function cursorState(token: string, encryptionFlag: string | null) {
+  const values: Record<string, string | null> = {
+    "cursorAuth/accessToken": token,
+    "cursor.storage.authTokenEncryptionAtRest": encryptionFlag
+  };
+  return { open: () => ({
+    get: (_sql: string, parameters: unknown[] = []) => {
+      const value = values[String(parameters[0])];
+      return value === null || value === undefined ? null : { value };
+    },
+    all: () => [], close: () => {}
+  }) };
 }
 
 function cursorToken(payload: Record<string, unknown>): string {

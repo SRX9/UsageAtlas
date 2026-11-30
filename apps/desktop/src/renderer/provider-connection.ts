@@ -116,6 +116,17 @@ export function providerConnection(provider: DashboardProvider): ProviderConnect
       needsAttention: true
     };
   }
+  if (failure?.code === "credentials_unsupported") {
+    // Signed in, but stored in a form this version cannot read: signing in or reloading won't help.
+    return {
+      state: "not_reporting",
+      label: "Not supported yet",
+      summary: failure.message,
+      action: null,
+      command: null,
+      needsAttention: true
+    };
+  }
   if (failure?.code === "provider_not_refreshed") {
     return {
       state: "checking",

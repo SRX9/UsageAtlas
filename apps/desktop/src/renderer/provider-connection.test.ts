@@ -69,6 +69,19 @@ describe("providerConnection", () => {
     expect(connection.action).toBe("Reload to try again.");
   });
 
+  it("does not ask for a sign-in or a retry when the saved sign-in is in an unreadable format", () => {
+    const message = "Cursor now encrypts its saved sign-in, which UsageAtlas can't read yet.";
+    const connection = providerConnection(provider("cursor", {
+      error: { code: "credentials_unsupported", message, retryable: false }
+    }));
+
+    expect(connection).toMatchObject({
+      state: "not_reporting", label: "Not supported yet", summary: message,
+      action: null, command: null, needsAttention: true
+    });
+    expect(reconnectSentence(connection)).toBeNull();
+  });
+
   it("says nothing to act on while a tool is connected or switched off", () => {
     expect(providerConnection(provider("claude", { identity: { plan: "max" } })))
       .toMatchObject({ state: "connected", summary: "Signed in · max", needsAttention: false });
