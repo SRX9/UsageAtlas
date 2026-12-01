@@ -177,7 +177,7 @@ export function App(): React.JSX.Element {
     }
   }
 
-  const usageError = error ?? dashboardFailure(dashboard);
+  const usageError = error ? { message: error, retry: true } : dashboardFailure(dashboard);
   const usageLoading = loading || (!usageError && dashboardIsLoading(dashboard));
   const today = todayDay();
   const usageRoute = route === "day" || route === "trends" || route === "insights" || route === "limits";
@@ -201,7 +201,7 @@ export function App(): React.JSX.Element {
   // collected here for Engine health, with the rail dot as the only nudge. Dismissal is
   // keyed on the wording, so a different problem always breaks through.
   const notices: HealthNotice[] = [
-    usageError ? { message: usageError, detail: null, tone: "error" as const } : null,
+    usageError ? { message: usageError.message, detail: null, tone: usageError.retry ? "error" as const : "warning" as const } : null,
     ...signInNotices(snapshot),
     providerAnalyticsIssue,
     snapshot && isSnapshotStale(snapshot)
@@ -240,7 +240,7 @@ export function App(): React.JSX.Element {
     if (!usageRoute) return null;
     if (usageLoading) return <UsageLoading engineStatus={engineStatus} progress={refreshProgress} />;
     if (usageError && (!snapshot || !snapshotHasCachedUsage(snapshot)))
-      return <UsageFailure error={usageError} onRetry={refreshAll} />;
+      return <UsageFailure failure={usageError} onOpenSettings={() => navigate("settings")} onRetry={refreshAll} />;
     if (!snapshot || enabledProviders(snapshot).length === 0) {
       return <UsageEmpty onOpenSettings={() => navigate("settings")} />;
     }

@@ -2,6 +2,7 @@
 
 import { Button, ProgressCircle, Tooltip } from "@heroui/react";
 import type { EngineStatus, LocalImportProgress, RefreshProgress } from "../../shared/desktop-api";
+import type { DashboardFailure } from "../dashboard-state";
 import { AlertIcon, HistoryIcon, ProvidersIcon, RefreshIcon } from "../icons";
 import { EmptyState } from "./UsagePrimitives";
 
@@ -113,16 +114,28 @@ export function refreshStatusLabel(
   return fallback;
 }
 
-export function UsageFailure({ error, onRetry }: { error: string; onRetry(): Promise<void> }): React.JSX.Element {
+export function UsageFailure({
+  failure,
+  onOpenSettings,
+  onRetry
+}: {
+  failure: DashboardFailure;
+  onOpenSettings(): void;
+  onRetry(): Promise<void>;
+}): React.JSX.Element {
   return (
     <div className="grid min-h-[70vh] place-items-center p-6" role="alert">
       <EmptyState className="max-w-md" size="lg">
         <EmptyState.Header>
           <EmptyState.Media className="text-danger" variant="icon"><AlertIcon className="size-6" /></EmptyState.Media>
-          <EmptyState.Title>Usage is temporarily unavailable</EmptyState.Title>
-          <EmptyState.Description>{error}</EmptyState.Description>
+          <EmptyState.Title>{failure.retry ? "Usage is temporarily unavailable" : "No usage to show yet"}</EmptyState.Title>
+          <EmptyState.Description>{failure.message}</EmptyState.Description>
         </EmptyState.Header>
-        <EmptyState.Content><Button onPress={() => void onRetry()}>Try again</Button></EmptyState.Content>
+        <EmptyState.Content>
+          {failure.retry
+            ? <Button onPress={() => void onRetry()}>Try again</Button>
+            : <Button onPress={onOpenSettings}>Open settings</Button>}
+        </EmptyState.Content>
       </EmptyState>
     </div>
   );

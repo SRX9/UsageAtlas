@@ -82,6 +82,13 @@ const FALLBACK_RECONNECT: ReconnectSteps = {
 /** Codes that mean the stored sign-in is gone or no longer accepted. */
 const SIGN_IN_CODES = new Set(["auth_required", "credentials_invalid"]);
 
+/** Codes a retry can't fix: the tool waits on a sign-in or setup step, or on a UsageAtlas update. */
+const SETUP_CODES = new Set([...SIGN_IN_CODES, "credentials_missing", "credentials_unsupported"]);
+
+export function retryCannotFix(failure: ProviderFailure | null | undefined): boolean {
+  return !!failure && SETUP_CODES.has(failure.code);
+}
+
 export function providerConnection(provider: DashboardProvider): ProviderConnection {
   const quotaStep = { action: "Open Connect below in Settings → Sources to add or update this credential.", command: null };
   const steps = isQuotaProvider(provider.id) ? { signIn: quotaStep, setUp: quotaStep } : RECONNECT[provider.id] ?? FALLBACK_RECONNECT;

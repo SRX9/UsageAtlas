@@ -35,7 +35,38 @@ describe("dashboard display state", () => {
       provider.error = { code: "network_error", message: "offline", retryable: true };
     const state = { ...initialDashboardState, snapshot, refreshing: false };
     expect(dashboardIsLoading(state)).toBe(false);
-    expect(dashboardFailure(state)).toContain("try again");
+    expect(dashboardFailure(state)).toEqual({
+      message: "Usage could not be loaded. Check your connection and try again.", retry: true
+    });
+  });
+  it("points to Sources instead of a retry when every tool waits on a sign-in or setup step", () => {
+    const snapshot = emptySnapshot();
+    const codes = ["auth_required", "credentials_invalid", "credentials_missing", "credentials_unsupported"];
+    snapshot.providers.forEach((provider, index) => {
+      provider.error = { code: codes[index % codes.length]!, message: "needs setup", retryable: false };
+    });
+    const state = { ...initialDashboardState, snapshot, refreshing: false };
+    expect(snapshot.providers.filter(provider => provider.enabled).length).toBeGreaterThan(1);
+    expect(dashboardFailure(state)).toEqual({
+      message: "UsageAtlas can't read any of your tools on this computer yet. Settings → Sources shows why for each one.",
+      retry: false
+    });
+
+    snapshot.providers.forEach((provider, index) => { provider.enabled = index === 0; });
+    expect(dashboardFailure(state)).toEqual({
+      message: `UsageAtlas can't read ${snapshot.providers[0]!.name} on this computer yet. Settings → Sources shows why.`,
+      retry: false
+    });
+  });
+  it("still offers a retry when any failed tool might recover on its own", () => {
+    const snapshot = emptySnapshot();
+    for (const provider of snapshot.providers)
+      provider.error = { code: "credentials_unsupported", message: "unreadable", retryable: false };
+    snapshot.providers[0]!.error = { code: "network_error", message: "offline", retryable: true };
+    const state = { ...initialDashboardState, snapshot, refreshing: false };
+    expect(dashboardFailure(state)?.retry).toBe(true);
+    expect(dashboardFailure({ ...initialDashboardState, error: "The provider setting could not be saved." }))
+      .toEqual({ message: "The provider setting could not be saved.", retry: true });
   });
   it("accepts a confirmed zero result and keeps provider setup available", () => {
     const snapshot = emptySnapshot();
