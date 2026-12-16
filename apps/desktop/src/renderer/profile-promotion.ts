@@ -227,16 +227,17 @@ export function wrappedNudge(profile: CloudProfileStatus, preview: ProfilePrevie
   return { handle: profile.handle, year };
 }
 
-/** Where to finish on the website. A new profile opens the form with the handle filled in. */
+/**
+ * Where to finish on the website. Saving the form publishes the profile, so a private one
+ * opens it as is and a new one opens it with the handle filled in.
+ */
 export function profileSetupUrl(profile: CloudProfileStatus, handle: string): string {
-  if (profile.state === "private" || profile.state === "public") return `${PROFILE_SITE}/account/profile`;
-  const query = new URLSearchParams();
-  if (!handleProblem(handle)) query.set("handle", handle);
-  query.set("publish", "1");
-  return `${PROFILE_SITE}/account/profile/edit?${query}`;
+  if (profile.state === "public" || profile.state === "hidden") return `${PROFILE_SITE}/account/profile`;
+  if (profile.state === "private") return `${PROFILE_SITE}/account/profile/edit`;
+  return `${PROFILE_SITE}/account/profile/edit${handleProblem(handle) ? "" : `?${new URLSearchParams({ handle })}`}`;
 }
 
-/** Signed-out desktops count as having no profile. An unknown answer never prompts. */
+/** Signed-out desktops count as having no profile. An unknown answer or a hidden profile never prompts. */
 export function wantsProfilePrompt(profile: CloudProfileStatus): boolean {
   return profile.state === "signed-out" || profile.state === "missing" || profile.state === "private";
 }

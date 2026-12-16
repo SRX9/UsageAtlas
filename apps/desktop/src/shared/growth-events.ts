@@ -2,7 +2,7 @@
  * The profile funnel events the renderer may report. Main checks every event against
  * this list, so a renderer bug or injected script cannot send arbitrary analytics.
  */
-const PROFILE_STATES = ["signed-out", "unknown", "missing", "private", "public"] as const;
+const PROFILE_STATES = ["signed-out", "unknown", "missing", "private", "public", "hidden"] as const;
 const TRIGGERS = ["page", "milestone-tokens", "milestone-streak", "best-week", "recap", "wrapped"] as const;
 const SURFACES = ["modal", "page"] as const;
 const ACHIEVEMENT_NUDGE = { kind: ["intro", "unlock"], achievement: ["tokens", "streak", "active-days", "big-day", "tools"] } as const;

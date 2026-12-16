@@ -56,7 +56,7 @@ function cloud(state: CloudStatus["profile"]["state"], automatic = true): CloudS
     lastCompleted: null,
     loginCode: null,
     pending: 0,
-    profile: state === "public" || state === "private" ? { state, handle: "ada_l" } : { state } as CloudStatus["profile"],
+    profile: state === "public" || state === "private" || state === "hidden" ? { state, handle: "ada_l" } : { state } as CloudStatus["profile"],
     progress: null
   };
 }
@@ -147,6 +147,7 @@ describe("achievement nudges", () => {
 
     expect(achievementNudgeCopy(unlock, cloud("signed-out"))).toEqual({ title: "Achievement unlocked: 1B tokens", description: "Show it on a public profile." });
     expect(achievementNudgeCopy(unlock, cloud("private")).description).toBe("Show it on a public profile.");
+    expect(achievementNudgeCopy(unlock, cloud("hidden")).description).toBe("See it on your Profile page.");
     expect(achievementNudgeCopy(unlock, cloud("public")).description).toBe("It's on your public profile too.");
     expect(achievementNudgeCopy(unlock, cloud("public", false)).description).toBe("Turn on cloud save to show them on your profile.");
     expect(achievementNudgeCopy({ kind: "intro", id: "streak", level: 1, count: 3 }, cloud("missing")))

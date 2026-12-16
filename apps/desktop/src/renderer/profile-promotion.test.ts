@@ -17,6 +17,7 @@ import {
   wrappedNudge,
   wrappedSeason,
   wrappedUrl,
+  wantsProfilePrompt,
   type ProfilePreviewData,
   type ProfilePromptState
 } from "./profile-promotion";
@@ -285,9 +286,16 @@ describe("profile handles and links", () => {
     expect(suggestHandle(null)).toBe("");
   });
 
-  it("sends new profiles to the form with the handle filled in", () => {
-    expect(profileSetupUrl({ state: "missing" }, "ada_l")).toBe("https://usageatlas.com/account/profile/edit?handle=ada_l&publish=1");
-    expect(profileSetupUrl({ state: "signed-out" }, "no")).toBe("https://usageatlas.com/account/profile/edit?publish=1");
-    expect(profileSetupUrl({ state: "private", handle: "ada" }, "")).toBe("https://usageatlas.com/account/profile");
+  it("sends new and private profiles to the form, where saving publishes them", () => {
+    expect(profileSetupUrl({ state: "missing" }, "ada_l")).toBe("https://usageatlas.com/account/profile/edit?handle=ada_l");
+    expect(profileSetupUrl({ state: "signed-out" }, "no")).toBe("https://usageatlas.com/account/profile/edit");
+    expect(profileSetupUrl({ state: "private", handle: "ada" }, "")).toBe("https://usageatlas.com/account/profile/edit");
+    expect(profileSetupUrl({ state: "public", handle: "ada" }, "")).toBe("https://usageatlas.com/account/profile");
+    expect(profileSetupUrl({ state: "hidden", handle: "ada" }, "")).toBe("https://usageatlas.com/account/profile");
+  });
+
+  it("never prompts a hidden profile to publish", () => {
+    expect(wantsProfilePrompt({ state: "hidden", handle: "ada" })).toBe(false);
+    expect(wantsProfilePrompt({ state: "private", handle: "ada" })).toBe(true);
   });
 });

@@ -283,10 +283,14 @@ describe("desktop profile status", () => {
     profile = { handle: "alice", isPublic: true };
     await account.refreshProfile();
     expect((await account.status()).profile).toEqual({ state: "public", handle: "alice" });
+    profile = { handle: "alice", isPublic: true, hidden: true };
+    await account.refreshProfile();
+    expect((await account.status()).profile).toEqual({ state: "hidden", handle: "alice" });
     expect(onProfile.mock.calls).toEqual([
       ["user-a", { state: "missing" }],
       ["user-a", { state: "private", handle: "alice" }],
       ["user-a", { state: "public", handle: "alice" }],
+      ["user-a", { state: "hidden", handle: "alice" }],
     ]);
   });
 

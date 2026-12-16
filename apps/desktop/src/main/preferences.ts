@@ -13,7 +13,7 @@ import {
 } from "../shared/desktop-api";
 import { cloneUsageAlertPreferences, sanitizeUsageAlertPreferences } from "../shared/usage-alerts";
 
-type ProfileState = "missing" | "private" | "public";
+type ProfileState = "missing" | "private" | "public" | "hidden";
 
 interface StoredPreferences extends DesktopPreferences {
   analyticsInstallationId: string;
@@ -170,5 +170,5 @@ export class PreferenceStore {
 function isLastProfile(value: unknown): value is StoredPreferences["lastProfile"] & object {
   return Boolean(value) && typeof value === "object"
     && typeof (value as { accountId?: unknown }).accountId === "string"
-    && ["missing", "private", "public"].includes((value as { state?: unknown }).state as string);
+    && ["missing", "private", "public", "hidden"].includes((value as { state?: unknown }).state as string);
 }

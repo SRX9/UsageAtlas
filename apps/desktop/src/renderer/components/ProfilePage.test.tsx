@@ -57,6 +57,15 @@ describe("Profile page", () => {
     expect(html).not.toContain("Choose your handle");
   });
 
+  it("tells the owner of a hidden profile without asking them to publish", () => {
+    const html = render(status(account, { state: "hidden", handle: "ada_l" }));
+
+    expect(html).toContain("Your profile is hidden");
+    expect(html).toContain("privacy@usageatlas.com");
+    expect(html).not.toContain("Publish");
+    expect(html).not.toContain("Choose your handle");
+  });
+
   it("links a live profile and stops selling it", () => {
     const html = render(status(account, { state: "public", handle: "ada_l" }));
 

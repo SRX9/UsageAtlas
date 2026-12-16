@@ -23,7 +23,7 @@ import { ReadmeCards } from "./ReadmeCards";
 import { RecapShare } from "./RecapShare";
 
 export const PROFILE_PRIVACY_NOTE =
-  "Your profile shows daily token totals, tools, models, and an estimated cost you can hide. Never prompts, code, or project names. It stays private until you publish.";
+  "Your profile shows daily token totals, tools, models, and an estimated cost you can hide. Never prompts, code, or project names.";
 
 const REASONS = [
   { title: "One link for your AI work", body: "Real numbers from every coding tool you use, instead of screenshots." },
@@ -80,7 +80,7 @@ export function ProfilePage({ cloud, leaderboard, onOpenExternal, onOpenSettings
 
   const live = profile?.state === "public";
   const season = wrappedSeason(new Date());
-  const wrappedYear = season !== null && preview?.yearTokens[season] && profile && profile.state !== "unknown" ? season : null;
+  const wrappedYear = season !== null && preview?.yearTokens[season] && profile && profile.state !== "unknown" && profile.state !== "hidden" ? season : null;
   const standing = leaderboard && preview ? (
     <LeaderboardStanding
       glance={leaderboard}
@@ -150,6 +150,13 @@ export function ProfilePage({ cloud, leaderboard, onOpenExternal, onOpenSettings
                 <Button onPress={() => open("publish", profileSetupUrl(profile, profile.handle))}>Publish on usageatlas.com</Button>
               </div>
               <p className="atlas-profile-page__privacy">{PROFILE_PRIVACY_NOTE}</p>
+            </>
+          ) : profile.state === "hidden" ? (
+            <>
+              <h1 className="atlas-page-title">Your profile is hidden</h1>
+              <p className="atlas-hero-description">
+                UsageAtlas has hidden @{profile.handle} from public pages and the leaderboard. Email privacy@usageatlas.com if you think this is a mistake.
+              </p>
             </>
           ) : (
             <>

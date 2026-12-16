@@ -175,7 +175,9 @@ export function nextAchievementNudge(seen: SeenAchievements | null, progress: re
 /** A live profile only has them while cloud save runs; without a profile, they're a reason to get one. */
 export function achievementNudgeCopy(nudge: AchievementNudge, status: Pick<CloudStatus, "automatic" | "profile">): { title: string; description: string } {
   const one = nudge.kind === "unlock" || nudge.count === 1;
-  const description = status.profile.state !== "public"
+  const description = status.profile.state === "hidden"
+    ? one ? "See it on your Profile page." : "See them on your Profile page."
+    : status.profile.state !== "public"
     ? one ? "Show it on a public profile." : "A public profile shows them off."
     : status.automatic
       ? one ? "It's on your public profile too." : "They're on your public profile too."

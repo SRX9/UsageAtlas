@@ -11,7 +11,7 @@ import type { EngineManager } from "./engine-manager";
 import type { CloudProfileStatus, CloudStatus, UsageCloudState } from "../shared/desktop-api";
 import { CLOUD_URL as BASE_URL } from "./cloud-url";
 
-export type KnownProfileStatus = Extract<CloudProfileStatus, { state: "missing" | "private" | "public" }>;
+export type KnownProfileStatus = Extract<CloudProfileStatus, { state: "missing" | "private" | "public" | "hidden" }>;
 
 const PROFILE_HANDLE = /^[a-z0-9][a-z0-9_]{2,29}$/u;
 interface Session {
@@ -362,6 +362,6 @@ function parseProfile(value: unknown): KnownProfileStatus {
   if (value && typeof value === "object" && "handle" in value && "isPublic" in value
     && typeof value.handle === "string" && PROFILE_HANDLE.test(value.handle)
     && typeof value.isPublic === "boolean")
-    return { state: value.isPublic ? "public" : "private", handle: value.handle };
+    return { state: "hidden" in value && value.hidden === true ? "hidden" : value.isPublic ? "public" : "private", handle: value.handle };
   throw new Error("Invalid profile response.");
 }

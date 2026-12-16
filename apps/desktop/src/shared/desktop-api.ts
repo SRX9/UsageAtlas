@@ -185,7 +185,8 @@ export type CloudProfileStatus =
   | { state: "signed-out" }
   | { state: "unknown" }
   | { state: "missing" }
-  | { state: "private" | "public"; handle: string };
+  /** `hidden`: UsageAtlas hid the profile, so its owner cannot publish it. */
+  | { state: "private" | "public" | "hidden"; handle: string };
 /**
  * The public 30-day token leaderboard on usageatlas.com, trimmed to what the profile
  * page and prompt show. Fetched without an account.
