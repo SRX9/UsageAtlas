@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import type { EngineManager } from "./engine-manager";
-import type { CloudProfileStatus, CloudStatus, UsageCloudState } from "../shared/desktop-api";
+import type { CloudPlan, CloudProfileStatus, CloudStatus, UsageCloudState } from "../shared/desktop-api";
 import { CLOUD_URL as BASE_URL } from "./cloud-url";
 
 export type KnownProfileStatus = Extract<CloudProfileStatus, { state: "missing" | "private" | "public" | "hidden" }>;
@@ -96,7 +96,7 @@ export class CloudAccount {
       const done = (async () => {
         try {
           const value = await this.request("/api/desktop/profile", undefined, session.token);
-          const profile = parseProfile(value.profile);
+          const profile = parseProfile(value.profile, value.plan);
           if (this.session !== session) return;
           this.profile = { accountId: session.user.id, status: profile };
           this.onProfile(session.user.id, profile);
@@ -357,11 +357,23 @@ export class CloudAccount {
   }
 }
 
-function parseProfile(value: unknown): KnownProfileStatus {
-  if (value === null) return { state: "missing" };
+function parseProfile(value: unknown, planValue: unknown): KnownProfileStatus {
+  const plan = parsePlan(planValue);
+  const extra = plan ? { plan } : {};
+  if (value === null) return { state: "missing", ...extra };
   if (value && typeof value === "object" && "handle" in value && "isPublic" in value
     && typeof value.handle === "string" && PROFILE_HANDLE.test(value.handle)
     && typeof value.isPublic === "boolean")
-    return { state: "hidden" in value && value.hidden === true ? "hidden" : value.isPublic ? "public" : "private", handle: value.handle };
+    return { state: "hidden" in value && value.hidden === true ? "hidden" : value.isPublic ? "public" : "private", handle: value.handle, ...extra };
   throw new Error("Invalid profile response.");
+}
+
+function parsePlan(value: unknown): CloudPlan | null {
+  if (value === null || value === undefined) return null;
+  const plan = value as Partial<Record<keyof CloudPlan, unknown>>;
+  if ((plan.state === "active" || plan.state === "lapsed")
+    && (plan.periodEnd === null || (typeof plan.periodEnd === "string" && Number.isFinite(Date.parse(plan.periodEnd))))
+    && typeof plan.cancelAtPeriodEnd === "boolean" && typeof plan.pastDue === "boolean")
+    return { state: plan.state, periodEnd: plan.periodEnd, cancelAtPeriodEnd: plan.cancelAtPeriodEnd, pastDue: plan.pastDue };
+  throw new Error("Invalid plan response.");
 }

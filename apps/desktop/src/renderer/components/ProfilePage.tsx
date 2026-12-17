@@ -8,12 +8,14 @@ import {
   handleProblem,
   LEADERBOARD_URL,
   PROFILE_SITE,
+  profilePlan,
   profileSetupUrl,
   publicProfileUrl,
   suggestHandle,
   wrappedSeason,
   wrappedUrl
 } from "../profile-promotion";
+import { PLAN_URL } from "../private-plan";
 import { trackGrowth, type CloudAccountState } from "../profile-state";
 import { rememberWrapped } from "../wrapped-nudge";
 import { ProfileAchievements } from "./Achievements";
@@ -79,8 +81,11 @@ export function ProfilePage({ cloud, leaderboard, onOpenExternal, onOpenSettings
   }
 
   const live = profile?.state === "public";
+  const plan = profile ? profilePlan(profile) : null;
+  // The owner pays to keep this profile private, so nothing here asks them to publish it.
+  const keptPrivate = plan !== null && profile?.state === "private";
   const season = wrappedSeason(new Date());
-  const wrappedYear = season !== null && preview?.yearTokens[season] && profile && profile.state !== "unknown" && profile.state !== "hidden" ? season : null;
+  const wrappedYear = season !== null && preview?.yearTokens[season] && profile && profile.state !== "unknown" && profile.state !== "hidden" && !keptPrivate ? season : null;
   const standing = leaderboard && preview ? (
     <LeaderboardStanding
       glance={leaderboard}
@@ -137,6 +142,19 @@ export function ProfilePage({ cloud, leaderboard, onOpenExternal, onOpenSettings
                 <Button onPress={() => open("view", publicProfileUrl(profile.handle))}>View profile</Button>
                 <Button onPress={() => open("leaderboard", LEADERBOARD_URL)} variant="outline">See the leaderboard</Button>
                 <Button onPress={() => void onOpenExternal(`${PROFILE_SITE}/account/profile`)} variant="ghost">Manage on usageatlas.com</Button>
+              </div>
+            </>
+          ) : profile.state === "private" && plan ? (
+            <>
+              <h1 className="atlas-page-title">{plan.state === "active" ? "Your profile is private" : "Cloud save is paused"}</h1>
+              <p className="atlas-hero-description">
+                {plan.state === "active"
+                  ? `Your private plan keeps @${profile.handle} off public pages and the leaderboard. Only you can see it, and you can make it public anytime on usageatlas.com.`
+                  : `Your private plan ended, so @${profile.handle} stays private and new usage isn't saved to the cloud. Renew the plan, or make your profile public, on usageatlas.com.`}
+              </p>
+              <div className="atlas-profile-page__actions">
+                <Button onPress={() => void onOpenExternal(PLAN_URL)}>{plan.state === "active" ? "Manage plan" : "Renew or go public"}</Button>
+                <Button onPress={() => void onOpenExternal(`${PROFILE_SITE}/account/profile`)} variant="outline">Profile settings</Button>
               </div>
             </>
           ) : profile.state === "private" ? (
@@ -208,7 +226,7 @@ export function ProfilePage({ cloud, leaderboard, onOpenExternal, onOpenSettings
         <ReadmeCards cloudSaveOff={!status.automatic} handle={profile.handle} onOpenExternal={onOpenExternal} />
       ) : null}
 
-      {profile && profile.state !== "public" ? (
+      {profile && profile.state !== "public" && !keptPrivate ? (
         <section aria-labelledby="profile-reasons" className="atlas-section">
           <div className="atlas-section-heading">
             <div>

@@ -184,9 +184,23 @@ export interface UsageCloudState {
 export type CloudProfileStatus =
   | { state: "signed-out" }
   | { state: "unknown" }
-  | { state: "missing" }
+  | { state: "missing"; plan?: CloudPlan }
   /** `hidden`: UsageAtlas hid the profile, so its owner cannot publish it. */
-  | { state: "private" | "public" | "hidden"; handle: string };
+  | { state: "private" | "public" | "hidden"; handle: string; plan?: CloudPlan };
+/**
+ * The account's paid private plan, which keeps its profile private while it saves to the
+ * cloud. Present on the profile status only while the account has one.
+ */
+export interface CloudPlan {
+  /** `lapsed`: it ended without renewing, so the profile stays private and cloud save is paused. */
+  state: "active" | "lapsed";
+  /** When the paid year ends, or ended, as ISO 8601. */
+  periodEnd: string | null;
+  /** Cancelled: the plan stays on until `periodEnd`, then ends. */
+  cancelAtPeriodEnd: boolean;
+  /** A renewal payment failed and Stripe is retrying it. The plan is still on. */
+  pastDue: boolean;
+}
 /**
  * The public 30-day token leaderboard on usageatlas.com, trimmed to what the profile
  * page and prompt show. Fetched without an account.

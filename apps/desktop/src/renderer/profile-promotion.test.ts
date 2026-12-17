@@ -112,6 +112,14 @@ describe("profile prompt timing", () => {
     expect(nextPrompt(settled, { state: "unknown" }, preview(), now)).toBeNull();
   });
 
+  it("never prompts an account that pays to keep its profile private", () => {
+    const plan = { state: "active", periodEnd: "2027-12-17T10:00:00.000Z", cancelAtPeriodEnd: false, pastDue: false } as const;
+    expect(nextPrompt(settled, { state: "private", handle: "ada", plan }, preview(), now)).toBeNull();
+    expect(nextPrompt(settled, { state: "missing", plan: { ...plan, state: "lapsed" } }, preview(), now)).toBeNull();
+    expect(wantsProfilePrompt({ state: "private", handle: "ada", plan })).toBe(false);
+    expect(wantsProfilePrompt({ state: "private", handle: "ada" })).toBe(true);
+  });
+
   it("waits for real usage and a few days after install", () => {
     const missing = { state: "missing" } as const;
     expect(nextPrompt(settled, missing, preview({ trackedDays: 2 }), now)).toBeNull();

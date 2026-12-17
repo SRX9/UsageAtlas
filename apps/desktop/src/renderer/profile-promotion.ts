@@ -1,5 +1,5 @@
 import type { DashboardSnapshot } from "@usageatlas/contracts";
-import type { CloudProfileStatus, LeaderboardGlance } from "../shared/desktop-api";
+import type { CloudPlan, CloudProfileStatus, LeaderboardGlance } from "../shared/desktop-api";
 import type { PromptTriggerKind } from "../shared/growth-events";
 import { fromApp } from "../shared/website-links";
 import { formatCompactNumber } from "./number-format";
@@ -237,8 +237,17 @@ export function profileSetupUrl(profile: CloudProfileStatus, handle: string): st
   return `${PROFILE_SITE}/account/profile/edit${handleProblem(handle) ? "" : `?${new URLSearchParams({ handle })}`}`;
 }
 
-/** Signed-out desktops count as having no profile. An unknown answer or a hidden profile never prompts. */
+/** The account's private plan, or null when it has none or the profile check hasn't answered. */
+export function profilePlan(profile: CloudProfileStatus): CloudPlan | null {
+  return "plan" in profile ? profile.plan ?? null : null;
+}
+
+/**
+ * Signed-out desktops count as having no profile. An unknown answer, a hidden profile, or
+ * an account that pays to stay private never prompts.
+ */
 export function wantsProfilePrompt(profile: CloudProfileStatus): boolean {
+  if (profilePlan(profile)) return false;
   return profile.state === "signed-out" || profile.state === "missing" || profile.state === "private";
 }
 

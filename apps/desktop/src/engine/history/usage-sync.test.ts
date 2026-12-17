@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openWritableSqlite } from "../platform/sqlite";
 import { UsageStore } from "./usage-store";
-import { UsageSync, type UsageCloud } from "./usage-sync";
+import { httpUsageCloud, UsageSync, type UsageCloud } from "./usage-sync";
 import { sameUsage, validateUsageRecord, type UsageDay, type CloudRecord } from "@usageatlas/contracts/usage";
 import fixtures from "@usageatlas/contracts/fixtures/usage-record-v1.json";
 
@@ -59,6 +59,18 @@ function sync(local: UsageStore) {
   resources.push(() => service.close());
   return service;
 }
+
+describe("cloud requests", () => {
+  it("explains a paused cloud save and full storage instead of asking for a retry", async () => {
+    const statuses = [402, 507, 500];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Server text." }), { status: statuses.shift() })));
+    resources.push(() => vi.unstubAllGlobals());
+    const cloud = httpUsageCloud("https://usageatlas.com", "token");
+    await expect(cloud.saveFacts!([])).rejects.toThrow("Your private plan has ended, so cloud save is paused.");
+    await expect(cloud.saveFacts!([])).rejects.toThrow("Your cloud storage is full.");
+    await expect(cloud.saveFacts!([])).rejects.toThrow("Cloud request failed (500). Try again.");
+  });
+});
 
 describe("usage cloud storage", () => {
   it("stops requesting more cloud pages when the account is disconnected", async () => {

@@ -277,7 +277,11 @@ export function httpUsageCloud(baseURL: string, token: string): UsageCloud {
       throw new Error(
         response.status === 401
           ? "Your session expired. Sign in again."
-          : `Cloud request failed (${response.status}). Try again.`
+          : response.status === 402
+            ? "Your private plan has ended, so cloud save is paused. Renew it or make your profile public at usageatlas.com/account."
+            : response.status === 507
+              ? "Your cloud storage is full. Your usage is still on this computer. Email support@usageatlas.com for more space."
+              : `Cloud request failed (${response.status}). Try again.`
       );
     const reader = response.body?.getReader();
     if (!reader) throw new Error("Empty cloud response.");

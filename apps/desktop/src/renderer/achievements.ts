@@ -2,7 +2,7 @@ import type { DashboardSnapshot } from "@usageatlas/contracts";
 import type { CloudStatus } from "../shared/desktop-api";
 import { formatCompactNumber } from "./number-format";
 import { buildPeriodUsage, enabledProviders, periodBounds } from "./personal-analytics";
-import { isActiveDay } from "./profile-promotion";
+import { isActiveDay, profilePlan } from "./profile-promotion";
 
 // The website's achievement families and tiers (`cloud/apps/web/lib/achievements.ts`),
 // so what unlocks here is what a public profile shows. Keep the two lists the same.
@@ -175,7 +175,7 @@ export function nextAchievementNudge(seen: SeenAchievements | null, progress: re
 /** A live profile only has them while cloud save runs; without a profile, they're a reason to get one. */
 export function achievementNudgeCopy(nudge: AchievementNudge, status: Pick<CloudStatus, "automatic" | "profile">): { title: string; description: string } {
   const one = nudge.kind === "unlock" || nudge.count === 1;
-  const description = status.profile.state === "hidden"
+  const description = status.profile.state === "hidden" || (status.profile.state !== "public" && profilePlan(status.profile))
     ? one ? "See it on your Profile page." : "See them on your Profile page."
     : status.profile.state !== "public"
     ? one ? "Show it on a public profile." : "A public profile shows them off."

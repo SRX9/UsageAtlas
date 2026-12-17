@@ -148,6 +148,9 @@ describe("achievement nudges", () => {
     expect(achievementNudgeCopy(unlock, cloud("signed-out"))).toEqual({ title: "Achievement unlocked: 1B tokens", description: "Show it on a public profile." });
     expect(achievementNudgeCopy(unlock, cloud("private")).description).toBe("Show it on a public profile.");
     expect(achievementNudgeCopy(unlock, cloud("hidden")).description).toBe("See it on your Profile page.");
+    const plan = { state: "active", periodEnd: "2027-12-17T10:00:00.000Z", cancelAtPeriodEnd: false, pastDue: false } as const;
+    expect(achievementNudgeCopy(unlock, { ...cloud("private"), profile: { state: "private", handle: "ada_l", plan } }).description).toBe("See it on your Profile page.");
+    expect(achievementNudgeCopy(unlock, { ...cloud("public"), profile: { state: "public", handle: "ada_l", plan } }).description).toBe("It's on your public profile too.");
     expect(achievementNudgeCopy(unlock, cloud("public")).description).toBe("It's on your public profile too.");
     expect(achievementNudgeCopy(unlock, cloud("public", false)).description).toBe("Turn on cloud save to show them on your profile.");
     expect(achievementNudgeCopy({ kind: "intro", id: "streak", level: 1, count: 3 }, cloud("missing")))

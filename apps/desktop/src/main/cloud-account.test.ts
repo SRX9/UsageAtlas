@@ -294,6 +294,26 @@ describe("desktop profile status", () => {
     ]);
   });
 
+  it("adds the private plan to the profile while the account has one", async () => {
+    const plan = { state: "active", periodEnd: "2027-12-17T10:00:00.000Z", cancelAtPeriodEnd: false, pastDue: false };
+    let reply: () => Response = () => response({ profile: { handle: "alice", isPublic: false }, plan });
+    routes(() => reply());
+    await signIn();
+    expect((await account.status()).profile).toEqual({ state: "private", handle: "alice", plan });
+    reply = () => response({ profile: null, plan: { ...plan, state: "lapsed" } });
+    await account.refreshProfile();
+    expect((await account.status()).profile).toEqual({ state: "missing", plan: { ...plan, state: "lapsed" } });
+    // A plan this build doesn't understand keeps the last good answer.
+    reply = () => response({ profile: null, plan: { ...plan, state: "trial" } });
+    await account.refreshProfile();
+    reply = () => response({ profile: null, plan: { ...plan, periodEnd: "soon" } });
+    await account.refreshProfile();
+    expect((await account.status()).profile).toEqual({ state: "missing", plan: { ...plan, state: "lapsed" } });
+    reply = () => response({ profile: { handle: "alice", isPublic: true }, plan: null });
+    await account.refreshProfile();
+    expect((await account.status()).profile).toEqual({ state: "public", handle: "alice" });
+  });
+
   it("stays unknown on failures and invalid answers, and keeps the last good answer", async () => {
     let reply: () => Response = () => response({ error: "Not found." }, 404);
     routes(() => reply());

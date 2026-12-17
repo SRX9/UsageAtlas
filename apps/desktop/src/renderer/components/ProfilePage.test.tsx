@@ -57,6 +57,30 @@ describe("Profile page", () => {
     expect(html).not.toContain("Choose your handle");
   });
 
+  it("shows a plan holder their private profile and the way to manage the plan", () => {
+    const plan = { state: "active", periodEnd: "2027-12-17T10:00:00.000Z", cancelAtPeriodEnd: false, pastDue: false } as const;
+    const html = render(status(account, { state: "private", handle: "ada_l", plan }));
+
+    expect(html).toContain("Your profile is private");
+    expect(html).toContain("Your private plan keeps @ada_l off public pages");
+    expect(html).toContain("Manage plan");
+    expect(html).toContain("Profile settings");
+    expect(html).not.toContain("Publish");
+    expect(html).not.toContain("Why publish");
+
+    const ended = render(status(account, { state: "private", handle: "ada_l", plan: { ...plan, state: "lapsed" } }));
+    expect(ended).toContain("Cloud save is paused");
+    expect(ended).toContain("Renew or go public");
+    expect(ended).not.toContain("Publish");
+  });
+
+  it("keeps a plan holder's public profile live", () => {
+    const html = render(status(account, { state: "public", handle: "ada_l", plan: { state: "active", periodEnd: "2027-12-17T10:00:00.000Z", cancelAtPeriodEnd: false, pastDue: false } as const }));
+
+    expect(html).toContain("Your profile is live");
+    expect(html).not.toContain("Manage plan");
+  });
+
   it("tells the owner of a hidden profile without asking them to publish", () => {
     const html = render(status(account, { state: "hidden", handle: "ada_l" }));
 

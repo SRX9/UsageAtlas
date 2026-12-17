@@ -5,6 +5,10 @@ import type {
   CloudActionOptions,
   CloudStatus,
 } from "../../shared/desktop-api";
+import { profilePlan } from "../profile-promotion";
+import { markWebsiteOpened } from "../profile-state";
+import { PLAN_URL } from "../private-plan";
+import { PrivatePlanCard } from "./PrivatePlan";
 
 export function CloudSettings(): React.JSX.Element {
   const requestVersion = useRef(0);
@@ -58,12 +62,17 @@ export function CloudSettings(): React.JSX.Element {
   const saving = busy && operation === "save";
   const restoring = busy && operation === "restore";
   const progress = status?.progress;
+  const plan = status?.account ? profilePlan(status.profile) : null;
+  // An ended plan pauses cloud save until its owner renews or makes the profile public.
+  const paused = plan?.state === "lapsed";
   const message = saving
     ? progress?.phase === "saving"
       ? `Saved ${progress.completed.toLocaleString()} of ${(progress.total ?? 0).toLocaleString()} records…`
       : "Preparing your cloud save…"
     : restoring
       ? `Restoring history${progress?.completed ? ` · ${progress.completed.toLocaleString()} records received` : ""}…`
+      : paused
+        ? "Cloud save is paused, so new usage stays on this computer. Restoring still works."
       : visibleError
         ? "Your local history is safe. Try again when you're ready."
         : status?.conflicts.length
@@ -96,6 +105,16 @@ export function CloudSettings(): React.JSX.Element {
                 {status.account.email}
               </p>
             </div>
+            {plan ? (
+              <PrivatePlanCard
+                onManage={() => {
+                  // The plan changes in the browser, so the next focus checks it again soon.
+                  markWebsiteOpened();
+                  void window.usageAtlas.openExternal(PLAN_URL);
+                }}
+                plan={plan}
+              />
+            ) : null}
             <div className="flex items-center justify-between gap-4">
               <div>
                 <strong className="text-sm font-medium">
@@ -121,7 +140,7 @@ export function CloudSettings(): React.JSX.Element {
             <div className="flex flex-wrap gap-3">
               <Button
                 isPending={saving}
-                isDisabled={busy || status.pending === 0}
+                isDisabled={busy || paused || status.pending === 0}
                 onPress={() => void act("save")}
               >
                 {saving && <CloudSpinner />}
