@@ -8,7 +8,7 @@ export const PLAN_URL = `${PROFILE_SITE}/account#private-plan`;
 export function planSummary(plan: CloudPlan): { label: string; tone: "success" | "warning"; detail: string } {
   const date = plan.periodEnd ? new Date(plan.periodEnd).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : null;
   if (plan.state === "lapsed")
-    return { label: "Ended", tone: "warning", detail: `Your plan ended${date ? ` on ${date}` : ""}, so cloud save is paused. Your profile and saved usage stay private.` };
+    return { label: "Ended", tone: "warning", detail: `Your plan ended${date ? ` on ${date}` : ""}, so cloud save is paused. Your saved usage is still in your account.` };
   if (plan.pastDue)
     return { label: "Payment failed", tone: "warning", detail: "Your last payment didn't go through. Update your payment method so your profile stays private." };
   if (plan.cancelAtPeriodEnd)

@@ -21,6 +21,9 @@ const AUTOMATIC_SAVE_INTERVAL_MS = 60 * 60 * 1_000;
 /** Snapshots alone save once a day, so an idle app does not wake the cloud database every hour. */
 const SNAPSHOT_SAVE_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 
+/** The cloud refused the upload until its owner acts: the private plan ended (402) or storage is full (507). */
+export class CloudSaveRefusedError extends Error {}
+
 export class UsageSync {
   private progress: CloudProgress | null = null;
   private lastCompleted: "save" | "restore" | null = null;
@@ -28,6 +31,8 @@ export class UsageSync {
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Whether the queued save waits for usage (an hour) rather than snapshots alone (a day). */
   private timerForUsage = false;
+  /** The last upload was refused, so automatic saves retry once a day instead of every hour. */
+  private refused = false;
   private cloud: UsageCloud | null = null;
   private error: string | null = null;
   private closed = false;
@@ -223,11 +228,15 @@ export class UsageSync {
         }
       }
       this.lastCompleted = upload ? "save" : "restore";
-      if (upload) this.store.setSetting(`saved-at:${this.store.owner}`, String(Date.now()));
+      if (upload) {
+        this.refused = false;
+        this.store.setSetting(`saved-at:${this.store.owner}`, String(Date.now()));
+      }
     })()
       .catch((error: unknown) => {
         if (this.closed || this.stopping) return;
         this.error = error instanceof Error ? error.message : "Cloud save failed. Your local usage is safe.";
+        if (error instanceof CloudSaveRefusedError) this.refused = true;
         throw error;
       })
       .finally(() => {
@@ -255,7 +264,8 @@ export class UsageSync {
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.save().catch(() => undefined);
-    }, usage ? AUTOMATIC_SAVE_INTERVAL_MS : Math.max(AUTOMATIC_SAVE_INTERVAL_MS, lastSave + SNAPSHOT_SAVE_INTERVAL_MS - Date.now()));
+    }, this.refused ? SNAPSHOT_SAVE_INTERVAL_MS
+      : usage ? AUTOMATIC_SAVE_INTERVAL_MS : Math.max(AUTOMATIC_SAVE_INTERVAL_MS, lastSave + SNAPSHOT_SAVE_INTERVAL_MS - Date.now()));
     this.timer.unref?.();
   }
   private clearTimer(): void {
@@ -273,16 +283,12 @@ export function httpUsageCloud(baseURL: string, token: string): UsageCloud {
       signal: AbortSignal.timeout(20_000),
       redirect: "error"
     });
+    if (response.status === 402)
+      throw new CloudSaveRefusedError("Your private plan has ended, so cloud save is paused. Renew it or make your profile public at usageatlas.com/account.");
+    if (response.status === 507)
+      throw new CloudSaveRefusedError("Your cloud storage is full. Your usage is still on this computer. Email support@usageatlas.com for more space.");
     if (!response.ok)
-      throw new Error(
-        response.status === 401
-          ? "Your session expired. Sign in again."
-          : response.status === 402
-            ? "Your private plan has ended, so cloud save is paused. Renew it or make your profile public at usageatlas.com/account."
-            : response.status === 507
-              ? "Your cloud storage is full. Your usage is still on this computer. Email support@usageatlas.com for more space."
-              : `Cloud request failed (${response.status}). Try again.`
-      );
+      throw new Error(response.status === 401 ? "Your session expired. Sign in again." : `Cloud request failed (${response.status}). Try again.`);
     const reader = response.body?.getReader();
     if (!reader) throw new Error("Empty cloud response.");
     let size = 0;

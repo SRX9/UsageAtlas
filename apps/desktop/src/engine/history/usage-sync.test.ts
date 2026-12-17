@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openWritableSqlite } from "../platform/sqlite";
 import { UsageStore } from "./usage-store";
-import { httpUsageCloud, UsageSync, type UsageCloud } from "./usage-sync";
+import { CloudSaveRefusedError, httpUsageCloud, UsageSync, type UsageCloud } from "./usage-sync";
 import { sameUsage, validateUsageRecord, type UsageDay, type CloudRecord } from "@usageatlas/contracts/usage";
 import fixtures from "@usageatlas/contracts/fixtures/usage-record-v1.json";
 
@@ -66,9 +66,11 @@ describe("cloud requests", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Server text." }), { status: statuses.shift() })));
     resources.push(() => vi.unstubAllGlobals());
     const cloud = httpUsageCloud("https://usageatlas.com", "token");
-    await expect(cloud.saveFacts!([])).rejects.toThrow("Your private plan has ended, so cloud save is paused.");
-    await expect(cloud.saveFacts!([])).rejects.toThrow("Your cloud storage is full.");
-    await expect(cloud.saveFacts!([])).rejects.toThrow("Cloud request failed (500). Try again.");
+    await expect(cloud.saveFacts!([])).rejects.toThrow(new CloudSaveRefusedError("Your private plan has ended, so cloud save is paused. Renew it or make your profile public at usageatlas.com/account."));
+    await expect(cloud.saveFacts!([])).rejects.toBeInstanceOf(CloudSaveRefusedError);
+    const failure = await cloud.saveFacts!([]).catch((error: unknown) => error);
+    expect(failure).not.toBeInstanceOf(CloudSaveRefusedError);
+    expect(failure).toMatchObject({ message: "Cloud request failed (500). Try again." });
   });
 });
 
@@ -147,6 +149,38 @@ describe("usage cloud storage", () => {
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(cloud.rows.get(ids[0])?.record).toMatchObject({ totals: { totalTokens: 200 } });
     expect(resumed.status().error).toContain("25 invalid local usage records were skipped");
+  });
+
+  it("retries a refused save once a day instead of every hour, until a save gets through", async () => {
+    vi.useFakeTimers();
+    const local = store();
+    local.put(day());
+    const cloud = remoteCloud();
+    const save = cloud.save.bind(cloud);
+    let refusing = true;
+    let attempts = 0;
+    cloud.save = async (rows) => {
+      attempts += 1;
+      if (refusing) throw new CloudSaveRefusedError("Your private plan has ended, so cloud save is paused.");
+      return save(rows);
+    };
+    const service = sync(local);
+    await service.configure("a", cloud);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(attempts).toBe(1);
+    expect(service.status().error).toContain("cloud save is paused");
+    local.put(day(200));
+    local.onChange?.();
+    await vi.advanceTimersByTimeAsync(24 * HOUR - 1);
+    expect(attempts).toBe(1);
+    refusing = false;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(attempts).toBe(2);
+    expect(local.pending()).toEqual([]);
+    local.put(day(300));
+    local.onChange?.();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(attempts).toBe(3);
   });
 
   it("adds the save-error flag without changing existing records or checkpoints", () => {
