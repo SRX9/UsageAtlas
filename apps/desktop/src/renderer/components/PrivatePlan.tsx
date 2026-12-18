@@ -4,9 +4,9 @@ import type { CloudPlan } from "../../shared/desktop-api";
 import { planSummary } from "../private-plan";
 
 const FEATURES = [
-  "Your profile stays private, off public pages and the leaderboard",
-  "Cloud save and restore on every computer",
-  "Make your profile public anytime in profile settings"
+  "Make your profile private or public anytime in profile settings",
+  "A private profile stays off public pages and the leaderboard",
+  "Cloud save and restore on every computer"
 ];
 
 /** The private plan, for accounts that have one. Billing happens on the website. */
