@@ -55,7 +55,9 @@ export class CollectionImporter {
   status(owner = this.store.owner): LocalImportProgress | null {
     const job = this.jobs.find(entry => entry.owner === owner || entry.owner === "");
     if (job) return { completed: job.completed, total: job.total, error: job.error };
-    return this.hasMarker(owner) ? { completed: 0, total: 0, error: "Local history import was interrupted. Refresh usage to resume." } : null;
+    // An unfinished import from an earlier run is not a failure: the next scan of that source
+    // backfills it on its own, and with a cold scan cache that can take several refreshes.
+    return this.hasMarker(owner) ? { completed: 0, total: 0, error: null } : null;
   }
 
   wait(owner: string, signal: AbortSignal): Promise<void> {

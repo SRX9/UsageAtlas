@@ -150,6 +150,8 @@ describe("background local history imports", () => {
     first.saveCollection("cursor", "account", analytics());
     await vi.waitFor(() => expect(count(first)).toBe(250)); await first.close();
     const resumed = store(file);
+    // The next scan resumes the import on its own, so the leftover marker is progress, not an error.
+    expect(resumed.imports.status()).toEqual({ completed: 0, total: 0, error: null });
     expect(historyDaysForAccount(resumed, "cursor", "account", now)).toBe(HISTORY_BACKFILL_DAYS);
     await expect(wait(resumed)).rejects.toThrow("Refresh usage");
     resumed.saveCollection("cursor", "account", analytics());

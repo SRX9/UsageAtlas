@@ -12,6 +12,13 @@ describe("usage loading", () => {
     expect(failed).not.toContain("progress-circle");
   });
 
+  it("shows an import resuming after a restart as progress, not a warning", () => {
+    const html = renderToStaticMarkup(<UsageStorageStatus progress={{ completed: 0, total: 0, error: null }} />);
+    expect(html).toContain("Preparing local history");
+    expect(html).toContain("progress-circle");
+    expect(html).not.toContain("data-error");
+  });
+
   it("names the tool currently being updated", () => {
     expect(refreshStatusLabel({
       completed: 0,
