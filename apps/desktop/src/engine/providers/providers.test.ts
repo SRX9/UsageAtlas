@@ -14,6 +14,9 @@ import { createCursorAdapter, parseCursorUsage } from "./cursor";
 import { createProviderAdapters } from "./registry";
 
 const now = new Date("2023-11-14T22:13:20.000Z");
+// Produced with the openssl CLI, independent of the code under test: Chromium's Linux `v11` safeStorage format.
+const KEYRING_PASSWORD = "test-keyring-password";
+const ENCRYPTED_CURSOR_TOKEN = "cursor-safe-storage:v1:djExMd+Q8xkICExDYB0hIvHu+sr9+vJO/HpsSuDbBZoRWspisQfly3zDMsvG6DH/5WcBTES5T3ITZweGDfl10NP1OYqn4fMW7DPa99IAUuIk+0uu7D/7AgaSj1BDDc81lOMXADXCYudhi5Mi7SiTPZMf+w==";
 const directories: string[] = [];
 
 function testContext(signal = new AbortController().signal) {
@@ -173,15 +176,66 @@ describe("provider adapters", () => {
   });
 
   it.each([
-    ["a marked encrypted Cursor sign-in", `cursor-safe-storage:${Buffer.from("opaque encrypted bytes").toString("base64")}`, null],
-    ["an unmarked one under Cursor's encryption flag", Buffer.from("opaque encrypted bytes").toString("base64"), "true"]
-  ])("reports %s as unsupported without sending it anywhere", async (_case, token, flag) => {
+    ["a marked encrypted Cursor sign-in outside Linux", `cursor-safe-storage:${Buffer.from("opaque encrypted bytes").toString("base64")}`, null, "darwin"],
+    ["an unmarked one under Cursor's encryption flag", Buffer.from("opaque encrypted bytes").toString("base64"), "true", "linux"],
+    ["a versioned envelope outside Linux", ENCRYPTED_CURSOR_TOKEN, "true", "win32"],
+    ["an envelope in a format other than v11", "cursor-safe-storage:v1:" + Buffer.from("v10 opaque").toString("base64"), "true", "linux"]
+  ] as const)("reports %s as unsupported without sending it anywhere", async (_case, token, flag, platform) => {
     const request = vi.fn<typeof fetch>();
-    const adapter = createCursorAdapter({ fetch: request, sqliteFactory: cursorState(token, flag) });
+    const readKeyringPassword = vi.fn(async () => KEYRING_PASSWORD);
+    const adapter = createCursorAdapter({ fetch: request, platform, readKeyringPassword, sqliteFactory: cursorState(token, flag) });
 
     await expect(adapter.refresh(testContext())).rejects.toMatchObject({
       code: "credentials_unsupported", retryable: false
     });
+    expect(request).not.toHaveBeenCalled();
+    expect(readKeyringPassword).not.toHaveBeenCalled();
+  });
+
+  it("decrypts Cursor's keyring-encrypted sign-in on Linux", async () => {
+    const request = vi.fn<typeof fetch>(async (url, init) => {
+      expect(new Headers(init?.headers).get("cookie"))
+        .toBe(`WorkosCursorSessionToken=cursor-user%3A%3A${cursorToken({ sub: "auth0|cursor-user", exp: 2_000_000_000 })}`);
+      return String(url).endsWith("usage-summary") ? Response.json(cursorFixture) : Response.json(cursorEventsFixture);
+    });
+    const readKeyringPassword = vi.fn(async () => KEYRING_PASSWORD);
+    const result = await createCursorAdapter({
+      fetch: request,
+      platform: "linux",
+      readKeyringPassword,
+      sqliteFactory: cursorState(ENCRYPTED_CURSOR_TOKEN, "true")
+    }).refresh(testContext());
+
+    expect(result.error).toBeNull();
+    expect(result.accountKey).toBe("cursor-user");
+    expect(readKeyringPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the system keyring when Cursor's key cannot be read, without sending anything", async () => {
+    const request = vi.fn<typeof fetch>();
+    const adapter = createCursorAdapter({
+      fetch: request,
+      platform: "linux",
+      readKeyringPassword: async () => null,
+      sqliteFactory: cursorState(ENCRYPTED_CURSOR_TOKEN, "true")
+    });
+
+    await expect(adapter.refresh(testContext())).rejects.toMatchObject({
+      code: "credentials_unreadable", retryable: true
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("rejects a Cursor sign-in that does not decrypt with the keyring password", async () => {
+    const request = vi.fn<typeof fetch>();
+    const adapter = createCursorAdapter({
+      fetch: request,
+      platform: "linux",
+      readKeyringPassword: async () => "another password",
+      sqliteFactory: cursorState(ENCRYPTED_CURSOR_TOKEN, "true")
+    });
+
+    await expect(adapter.refresh(testContext())).rejects.toMatchObject({ code: "credentials_invalid" });
     expect(request).not.toHaveBeenCalled();
   });
 
