@@ -11,8 +11,8 @@
   "scripts": {
     "dev": "electron-forge start",
     "start": "bun run dev",
-    "build": "vite build --config vite.renderer.config.ts --outDir ../../.vite/renderer-check --emptyOutDir && tsc --noEmit",
-    "lint": "eslint forge.config.cjs eslint.config.mjs vite.main.config.ts vite.preload.config.ts vite.renderer.config.ts src",
+    "build": "vite build --config vite.renderer.config.ts --outDir ../../.vite/renderer-check --emptyOutDir",
+    "lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ forge.config.cjs eslint.config.mjs vite.main.config.ts vite.preload.config.ts vite.renderer.config.ts src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "package": "electron-forge package",
