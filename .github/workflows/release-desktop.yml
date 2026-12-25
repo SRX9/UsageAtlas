@@ -245,11 +245,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
-      - uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'package.json') }}
-          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      # No Bun cache here: every version bump changes bun.lock, so each release restored an old cache and
+      # saved a new one. On macOS that took longer than downloading the packages.
       - run: bun ci
       - run: bun run test
         if: ${{ matrix.arch == 'x64' }}
