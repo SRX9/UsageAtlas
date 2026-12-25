@@ -19,12 +19,10 @@
       "outputs": []
     },
     "make": {
-      "cache": false,
-      "dependsOn": ["build"]
+      "cache": false
     },
     "package": {
-      "cache": false,
-      "dependsOn": ["build"]
+      "cache": false
     },
     "test": {
       "outputs": []
