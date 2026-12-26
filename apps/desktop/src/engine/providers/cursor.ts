@@ -9,6 +9,7 @@ import {
   type CursorUsageHistoryOptions
 } from "../analytics/cursor-usage";
 import { providerFailure } from "../analytics/provider-analytics";
+import { decryptCursorToken, type KeyringPasswordReader } from "./cursor-safe-storage";
 import { unavailableAnalytics } from "../analytics/local-usage";
 import { fetchProviderJson, type FetchImplementation } from "../platform/http";
 import {
@@ -29,6 +30,7 @@ interface CursorAdapterOptions extends CursorUsageHistoryOptions {
   environment?: NodeJS.ProcessEnv;
   homeDirectory?: string;
   platform?: NodeJS.Platform;
+  readKeyringPassword?: KeyringPasswordReader;
   sqliteFactory?: ReadonlySqliteFactory;
 }
 
@@ -124,7 +126,7 @@ async function refreshCursor(
   sqliteFactory: ReadonlySqliteFactory,
   options: CursorAdapterOptions
 ): Promise<Omit<DashboardProvider, "id" | "name" | "enabled"> & { accountKey?: string }> {
-  const credential = cursorCredential(databasePath, sqliteFactory, context.now);
+  const credential = await cursorCredential(databasePath, sqliteFactory, context, options);
   const cookie = `WorkosCursorSessionToken=${encodeURIComponent(`${credential.userID}::${credential.accessToken}`)}`;
   const headers = {
     Accept: "application/json",
@@ -202,30 +204,34 @@ async function refreshCursorQuota(
   }
 }
 
-function cursorCredential(
+async function cursorCredential(
   databasePath: string,
   sqliteFactory: ReadonlySqliteFactory,
-  now: Date
-): CursorCredential {
+  context: ProviderContext,
+  options: CursorAdapterOptions
+): Promise<CursorCredential> {
+  let stored: string | null;
+  let encryptedAtRest: boolean;
   let database;
   try {
     const db = database = sqliteFactory.open(databasePath);
     const read = (key: string) => sqliteText(db.get("SELECT value FROM ItemTable WHERE key = ? LIMIT 1", [key])?.value);
-    const accessToken = read("cursorAuth/accessToken");
-    if (!accessToken) throw new ProviderError("credentials_missing", "Cursor is not signed in on this computer.");
-    if (isEncryptedCursorToken(accessToken, read("cursor.storage.authTokenEncryptionAtRest") === "true")) {
-      throw new ProviderError(
-        "credentials_unsupported",
-        "Cursor now encrypts its saved sign-in, which UsageAtlas can't read yet. Signing in again won't change this. Cursor limits and usage history are paused until a UsageAtlas update adds support."
-      );
-    }
-    return parseCursorToken(accessToken, now);
-  } catch (error) {
-    if (error instanceof ProviderError) throw error;
+    stored = read("cursorAuth/accessToken");
+    encryptedAtRest = read("cursor.storage.authTokenEncryptionAtRest") === "true";
+  } catch {
     throw new ProviderError("credentials_invalid", "Cursor's local sign-in could not be read.");
   } finally {
     database?.close();
   }
+  if (!stored) throw new ProviderError("credentials_missing", "Cursor is not signed in on this computer.");
+  const accessToken = isEncryptedCursorToken(stored, encryptedAtRest)
+    ? await decryptCursorToken(stored, {
+      platform: options.platform ?? process.platform,
+      readKeyringPassword: options.readKeyringPassword,
+      signal: context.signal
+    })
+    : stored;
+  return parseCursorToken(accessToken, context.now);
 }
 
 /**
